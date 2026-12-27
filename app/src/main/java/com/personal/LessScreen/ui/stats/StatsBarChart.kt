@@ -1,8 +1,12 @@
 package com.personal.LessScreen.ui.stats
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -12,10 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +39,8 @@ import com.personal.LessScreen.domain.stats.ChartBarPoint
 import com.personal.LessScreen.domain.stats.DayDataSource
 import com.personal.LessScreen.domain.stats.StatsChartScale
 import com.personal.LessScreen.domain.stats.StatsTimeframe
+import com.personal.LessScreen.ui.components.ScrollOutStatusPill
+import com.personal.LessScreen.ui.theme.tabular
 import kotlin.math.abs
 
 @Composable
@@ -77,11 +81,19 @@ fun StatsBarChart(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ChartInspectionHeader(
-            timeframe = timeframe,
-            selectedBar = selectedBar,
-            referenceLineLabel = referenceLineLabel,
-        )
+        AnimatedContent(
+            targetState = selectedBar,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
+            },
+            label = "chart_inspection_header",
+        ) { inspected ->
+            ChartInspectionHeader(
+                timeframe = timeframe,
+                selectedBar = inspected,
+                referenceLineLabel = referenceLineLabel,
+            )
+        }
 
         if (bars.isEmpty()) {
             Box(
@@ -89,7 +101,7 @@ fun StatsBarChart(
                     .fillMaxWidth()
                     .height(176.dp)
                     .background(
-                        color = colorScheme.surfaceContainerLowest,
+                        color = colorScheme.surfaceContainer,
                         shape = RoundedCornerShape(12.dp),
                     ),
                 contentAlignment = Alignment.Center,
@@ -110,16 +122,16 @@ fun StatsBarChart(
                 "0m",
             )
         }
-        val axisTextStyle: TextStyle = typography.labelSmall.copy(
+        val axisTextStyle: TextStyle = typography.labelSmall.tabular().copy(
             color = colorScheme.onSurfaceVariant,
         )
 
         val primaryBarColor = colorScheme.primary
         val errorBarColor = colorScheme.error
-        val emptyTickColor = colorScheme.surfaceVariant
-        val gridLineColor = colorScheme.outlineVariant.copy(alpha = 0.45f)
+        val emptyTickColor = colorScheme.outlineVariant
+        val gridLineColor = colorScheme.outlineVariant.copy(alpha = 0.6f)
         val referenceColor = colorScheme.tertiary
-        val selectionHighlightColor = colorScheme.primaryContainer.copy(alpha = 0.35f)
+        val selectionHighlightColor = colorScheme.primary.copy(alpha = 0.14f)
         val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f) }
 
         Canvas(
@@ -209,7 +221,7 @@ fun StatsBarChart(
                 if (bar.valueMs > 0L && barHeight > 1.dp.toPx()) {
                     val isOverGoal = bar.metGoal == false && timeframe != StatsTimeframe.DAILY
                     val baseColor = if (isOverGoal) errorBarColor else primaryBarColor
-                    val alpha = if (selectedBarIndex == null || selectedBarIndex == idx) 1f else 0.4f
+                    val alpha = if (selectedBarIndex == null || selectedBarIndex == idx) 1f else 0.42f
                     drawRoundRect(
                         color = baseColor.copy(alpha = alpha),
                         topLeft = Offset(barLeft, chartBottom - barHeight),
@@ -218,7 +230,7 @@ fun StatsBarChart(
                     )
                 } else {
                     val tickHeight = 2.dp.toPx()
-                    val alpha = if (selectedBarIndex == null || selectedBarIndex == idx) 0.7f else 0.3f
+                    val alpha = if (selectedBarIndex == null || selectedBarIndex == idx) 0.75f else 0.35f
                     drawRoundRect(
                         color = emptyTickColor.copy(alpha = alpha),
                         topLeft = Offset(barLeft, chartBottom - tickHeight),
@@ -282,18 +294,12 @@ private fun ChartInspectionHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Surface(
-                color = colorScheme.tertiaryContainer,
-                shape = RoundedCornerShape(999.dp),
-            ) {
-                Text(
-                    text = referenceLineLabel,
-                    style = typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.onTertiaryContainer,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
+            ScrollOutStatusPill(
+                text = referenceLineLabel,
+                containerColor = colorScheme.tertiaryContainer,
+                contentColor = colorScheme.onTertiaryContainer,
+                tabularNumerals = true,
+            )
         } else {
             Column(
                 modifier = Modifier.weight(1f),
@@ -315,7 +321,7 @@ private fun ChartInspectionHeader(
                 }
                 Text(
                     text = "$valueStr$opensSuffix",
-                    style = typography.titleSmall,
+                    style = typography.titleSmall.tabular(),
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.primary,
                 )
@@ -332,18 +338,12 @@ private fun ChartInspectionHeader(
                 BadgeTone.OVER -> colorScheme.onErrorContainer
                 BadgeTone.NEUTRAL -> colorScheme.onSurfaceVariant
             }
-            Surface(
-                color = containerColor,
-                shape = RoundedCornerShape(999.dp),
-            ) {
-                Text(
-                    text = badgePair.first,
-                    style = typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentColor,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                )
-            }
+            ScrollOutStatusPill(
+                text = badgePair.first,
+                containerColor = containerColor,
+                contentColor = contentColor,
+                tabularNumerals = true,
+            )
         }
     }
 }

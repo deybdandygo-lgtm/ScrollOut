@@ -13,6 +13,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.personal.LessScreen.data.preferences.ThemeMode
 
 @Immutable
 data class LessScreenAccents(
@@ -25,17 +26,17 @@ data class LessScreenAccents(
 
 private val LightAccents = LessScreenAccents(
     streak = StreakAmberLight,
-    xp = XpIndigoLight,
-    beastMode = BeastCrimsonLight,
-    shield = ShieldTealLight,
+    xp = XpEmeraldLight,
+    beastMode = BeastCoralLight,
+    shield = ShieldEmeraldLight,
     warning = WarningAmberLight,
 )
 
 private val DarkAccents = LessScreenAccents(
     streak = StreakAmberDark,
-    xp = XpIndigoDark,
-    beastMode = BeastCrimsonDark,
-    shield = ShieldTealDark,
+    xp = XpEmeraldDark,
+    beastMode = BeastCoralDark,
+    shield = ShieldEmeraldDark,
     warning = WarningAmberDark,
 )
 
@@ -46,22 +47,87 @@ object LessScreenThemeTokens {
         @Composable get() = LocalLessScreenAccents.current
 }
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Indigo80,
-    secondary = Slate80,
-    tertiary = Teal80,
+private val LightColorScheme = lightColorScheme(
+    primary = EmeraldPrimaryLight,
+    onPrimary = OnEmeraldPrimaryLight,
+    primaryContainer = EmeraldPrimaryContainerLight,
+    onPrimaryContainer = OnEmeraldPrimaryContainerLight,
+    secondary = ForestSecondaryLight,
+    onSecondary = OnForestSecondaryLight,
+    secondaryContainer = MintSecondaryContainerLight,
+    onSecondaryContainer = OnMintSecondaryContainerLight,
+    tertiary = TealTertiaryLight,
+    onTertiary = OnTealTertiaryLight,
+    tertiaryContainer = TealTertiaryContainerLight,
+    onTertiaryContainer = OnTealTertiaryContainerLight,
+    background = BackgroundLight,
+    onBackground = OnBackgroundLight,
+    surface = SurfaceLight,
+    onSurface = OnSurfaceLight,
+    surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = OnSurfaceVariantLight,
+    surfaceContainerLowest = SurfaceContainerLowestLight,
+    surfaceContainerLow = SurfaceContainerLowLight,
+    surfaceContainer = SurfaceContainerLight,
+    surfaceContainerHigh = SurfaceContainerHighLight,
+    surfaceContainerHighest = SurfaceContainerHighestLight,
+    outline = OutlineLight,
+    outlineVariant = OutlineVariantLight,
+    error = ErrorCoralLight,
+    onError = OnErrorLight,
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = OnErrorContainerLight,
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Indigo40,
-    secondary = Slate40,
-    tertiary = Teal40,
+private val DarkColorScheme = darkColorScheme(
+    primary = MintPrimaryDark,
+    onPrimary = OnMintPrimaryDark,
+    primaryContainer = EmeraldPrimaryContainerDark,
+    onPrimaryContainer = OnEmeraldPrimaryContainerDark,
+    secondary = SageSecondaryDark,
+    onSecondary = OnSageSecondaryDark,
+    secondaryContainer = PineSecondaryContainerDark,
+    onSecondaryContainer = OnPineSecondaryContainerDark,
+    tertiary = CyanTertiaryDark,
+    onTertiary = OnCyanTertiaryDark,
+    tertiaryContainer = CyanTertiaryContainerDark,
+    onTertiaryContainer = OnCyanTertiaryContainerDark,
+    background = BackgroundDark,
+    onBackground = OnBackgroundDark,
+    surface = SurfaceDark,
+    onSurface = OnSurfaceDark,
+    surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = OnSurfaceVariantDark,
+    surfaceContainerLowest = SurfaceContainerLowestDark,
+    surfaceContainerLow = SurfaceContainerLowDark,
+    surfaceContainer = SurfaceContainerDark,
+    surfaceContainerHigh = SurfaceContainerHighDark,
+    surfaceContainerHighest = SurfaceContainerHighestDark,
+    outline = OutlineDark,
+    outlineVariant = OutlineVariantDark,
+    error = ErrorCoralDark,
+    onError = OnErrorDark,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark,
 )
+
+/**
+ * Resolves whether dark mode should be active given the user's [ThemeMode] preference
+ * and the current OS dark-theme state.
+ */
+fun resolveDarkTheme(
+    themeMode: ThemeMode,
+    isSystemDark: Boolean,
+): Boolean = when (themeMode) {
+    ThemeMode.SYSTEM -> isSystemDark
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
 
 @Composable
 fun LessScreenTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
@@ -78,6 +144,7 @@ fun LessScreenTheme(
     CompositionLocalProvider(LocalLessScreenAccents provides accents) {
         MaterialTheme(
             colorScheme = colorScheme,
+            shapes = ScrollOutShapes,
             typography = Typography,
             content = content,
         )

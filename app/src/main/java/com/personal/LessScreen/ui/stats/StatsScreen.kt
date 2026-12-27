@@ -1,18 +1,26 @@
 package com.personal.LessScreen.ui.stats
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
@@ -25,8 +33,6 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,10 +42,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,8 +54,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +72,10 @@ import com.personal.LessScreen.domain.stats.PeriodStatsReport
 import com.personal.LessScreen.domain.stats.RankedAppUsage
 import com.personal.LessScreen.domain.stats.StatsChartScale
 import com.personal.LessScreen.domain.stats.StatsTimeframe
+import com.personal.LessScreen.ui.components.ScrollOutCard
+import com.personal.LessScreen.ui.components.ScrollOutStatusPill
+import com.personal.LessScreen.ui.theme.LessScreenThemeTokens
+import com.personal.LessScreen.ui.theme.tabular
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -78,6 +92,8 @@ fun StatsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val timeframe = uiState.selectedTimeframe
+    val colorScheme = MaterialTheme.colorScheme
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var selectedBarIndex by remember(timeframe) { mutableStateOf<Int?>(null) }
     var showAllApps by remember(timeframe) { mutableStateOf(false) }
 
@@ -86,10 +102,26 @@ fun StatsScreen(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = colorScheme.background,
+        contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             TopAppBar(
-                title = { Text("Statistics") },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colorScheme.background,
+                    scrolledContainerColor = colorScheme.surfaceContainerLowest,
+                    titleContentColor = colorScheme.onSurface,
+                ),
+                title = {
+                    Text(
+                        text = "Statistics",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
             )
         },
     ) { innerPadding ->
@@ -224,6 +256,7 @@ private fun TimeframeSelector(
     selected: StatsTimeframe,
     onSelect: (StatsTimeframe) -> Unit,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         StatsTimeframe.entries.forEachIndexed { index, timeframe ->
             SegmentedButton(
@@ -233,7 +266,21 @@ private fun TimeframeSelector(
                     index = index,
                     count = StatsTimeframe.entries.size,
                 ),
-                label = { Text(timeframe.label) },
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = colorScheme.secondaryContainer,
+                    activeContentColor = colorScheme.onSecondaryContainer,
+                    inactiveContainerColor = colorScheme.surfaceContainerLowest,
+                    inactiveContentColor = colorScheme.onSurfaceVariant,
+                    activeBorderColor = colorScheme.primary.copy(alpha = 0.45f),
+                    inactiveBorderColor = colorScheme.outlineVariant,
+                ),
+                label = {
+                    Text(
+                        text = timeframe.label,
+                        fontWeight = if (selected == timeframe) FontWeight.SemiBold else FontWeight.Medium,
+                    )
+                },
             )
         }
     }
@@ -242,10 +289,10 @@ private fun TimeframeSelector(
 @Composable
 private fun UsagePermissionWarningBanner(onFixPermissions: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
-    ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = colorScheme.errorContainer,
-        ),
+    ScrollOutCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = colorScheme.errorContainer,
+        borderColor = colorScheme.error.copy(alpha = 0.35f),
     ) {
         Row(
             modifier = Modifier
@@ -287,12 +334,15 @@ private fun UsagePermissionWarningBanner(onFixPermissions: () -> Unit) {
 private fun DailyHeroSummaryCard(report: DailyStatsReport) {
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val animatedProgress by animateFloatAsState(
+        targetValue = report.goalProgressFraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "daily_stats_progress",
+    )
 
-    ElevatedCard(
+    ScrollOutCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = colorScheme.surfaceContainerLow,
-        ),
+        shape = MaterialTheme.shapes.large,
     ) {
         Column(
             modifier = Modifier
@@ -313,7 +363,7 @@ private fun DailyHeroSummaryCard(report: DailyStatsReport) {
                     )
                     Text(
                         text = StatsChartScale.formatDurationMs(report.totalScreenTimeMs),
-                        style = typography.headlineLarge,
+                        style = typography.headlineLarge.tabular(),
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface,
                     )
@@ -329,10 +379,14 @@ private fun DailyHeroSummaryCard(report: DailyStatsReport) {
 
             val barColor = if (report.metGoal) colorScheme.primary else colorScheme.error
             LinearProgressIndicator(
-                progress = { report.goalProgressFraction.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(),
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp)),
                 color = barColor,
                 trackColor = colorScheme.surfaceVariant,
+                strokeCap = StrokeCap.Round,
             )
 
             Row(
@@ -341,13 +395,13 @@ private fun DailyHeroSummaryCard(report: DailyStatsReport) {
             ) {
                 Text(
                     text = "Daily Goal: ${StatsChartScale.formatDurationMinutes(report.dailyGoalMinutes)}",
-                    style = typography.bodySmall,
+                    style = typography.bodySmall.tabular(),
                     color = colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = "${(report.goalProgressFraction * 100f).roundToInt()}% of goal",
-                    style = typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
+                    style = typography.bodySmall.tabular(),
+                    fontWeight = FontWeight.SemiBold,
                     color = if (report.metGoal) colorScheme.primary else colorScheme.error,
                 )
             }
@@ -361,12 +415,15 @@ private fun PeriodHeroSummaryCard(report: PeriodStatsReport) {
     val typography = MaterialTheme.typography
     val isUnderCumulativeGoal = report.netTimeSavedMs >= 0L
     val deltaMs = if (isUnderCumulativeGoal) report.netTimeSavedMs else report.totalOverageMs
+    val animatedConsistency by animateFloatAsState(
+        targetValue = report.goalConsistencyFraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "period_consistency",
+    )
 
-    ElevatedCard(
+    ScrollOutCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = colorScheme.surfaceContainerLow,
-        ),
+        shape = MaterialTheme.shapes.large,
     ) {
         Column(
             modifier = Modifier
@@ -391,13 +448,13 @@ private fun PeriodHeroSummaryCard(report: PeriodStatsReport) {
                         } else {
                             "—"
                         },
-                        style = typography.headlineLarge,
+                        style = typography.headlineLarge.tabular(),
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface,
                     )
                     Text(
                         text = "Total: ${StatsChartScale.formatDurationMs(report.totalScreenTimeMs)}",
-                        style = typography.bodySmall,
+                        style = typography.bodySmall.tabular(),
                         color = colorScheme.onSurfaceVariant,
                     )
                 }
@@ -413,10 +470,14 @@ private fun PeriodHeroSummaryCard(report: PeriodStatsReport) {
             }
 
             LinearProgressIndicator(
-                progress = { report.goalConsistencyFraction },
-                modifier = Modifier.fillMaxWidth(),
+                progress = { animatedConsistency },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp)),
                 color = colorScheme.primary,
                 trackColor = colorScheme.surfaceVariant,
+                strokeCap = StrokeCap.Round,
             )
 
             Row(
@@ -430,12 +491,12 @@ private fun PeriodHeroSummaryCard(report: PeriodStatsReport) {
                 }
                 Text(
                     text = denominatorLabel,
-                    style = typography.bodySmall,
+                    style = typography.bodySmall.tabular(),
                     color = colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = "${(report.goalConsistencyFraction * 100f).roundToInt()}%",
-                    style = typography.bodySmall,
+                    style = typography.bodySmall.tabular(),
                     fontWeight = FontWeight.SemiBold,
                     color = colorScheme.primary,
                 )
@@ -456,18 +517,12 @@ private fun GoalDeltaPill(
     val content = if (isUnderGoal) colorScheme.onPrimaryContainer else colorScheme.onErrorContainer
     val text = "${StatsChartScale.formatDurationMs(deltaMs)} ${if (isUnderGoal) underSuffix else overSuffix}"
 
-    Surface(
-        color = container,
-        shape = RoundedCornerShape(999.dp),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = content,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-    }
+    ScrollOutStatusPill(
+        text = text,
+        containerColor = container,
+        contentColor = content,
+        tabularNumerals = true,
+    )
 }
 
 @Composable
@@ -480,12 +535,7 @@ private fun ChartCard(
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
 
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = colorScheme.surfaceContainerLow,
-        ),
-    ) {
+    ScrollOutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -505,7 +555,7 @@ private fun ChartCard(
                 )
                 Text(
                     text = subtitle,
-                    style = typography.labelMedium,
+                    style = typography.labelMedium.tabular(),
                     color = colorScheme.onSurfaceVariant,
                 )
             }
@@ -525,6 +575,8 @@ private fun ChartCard(
 
 @Composable
 private fun DailyHighlightsGrid(report: DailyStatsReport) {
+    val accents = LessScreenThemeTokens.accents
+    val colorScheme = MaterialTheme.colorScheme
     val peakHourTitle = report.peakHourIndex?.let { formatHourShort(it) } ?: "—"
     val peakHourSubtitle = if (report.peakHourIndex != null) {
         "${StatsChartScale.formatDurationMs(report.peakHourUsageMs)} in peak hour"
@@ -539,6 +591,7 @@ private fun DailyHighlightsGrid(report: DailyStatsReport) {
         ) {
             HighlightMetricCard(
                 icon = Icons.Rounded.TouchApp,
+                iconTint = colorScheme.primary,
                 label = "Restricted Opens",
                 value = "${report.restrictedAppOpens}",
                 subtitle = "${report.totalAppOpens} total opens today",
@@ -546,6 +599,7 @@ private fun DailyHighlightsGrid(report: DailyStatsReport) {
             )
             HighlightMetricCard(
                 icon = Icons.Rounded.Schedule,
+                iconTint = accents.warning,
                 label = "Peak Hour",
                 value = peakHourTitle,
                 subtitle = peakHourSubtitle,
@@ -558,6 +612,7 @@ private fun DailyHighlightsGrid(report: DailyStatsReport) {
         ) {
             HighlightMetricCard(
                 icon = Icons.Rounded.Shield,
+                iconTint = accents.shield,
                 label = "Beast Mode Today",
                 value = "${report.beastModeSessionsCompleted}",
                 subtitle = if (report.beastModeSessionsCompleted == 1) "session completed" else "sessions completed",
@@ -565,6 +620,7 @@ private fun DailyHighlightsGrid(report: DailyStatsReport) {
             )
             HighlightMetricCard(
                 icon = Icons.Rounded.LocalFireDepartment,
+                iconTint = accents.streak,
                 label = "Current Streak",
                 value = "${report.currentStreak}d",
                 subtitle = if (report.todaySettledXp > 0) "+${report.todaySettledXp} XP settled" else "Settled nightly at 23:55",
@@ -576,6 +632,8 @@ private fun DailyHighlightsGrid(report: DailyStatsReport) {
 
 @Composable
 private fun PeriodHighlightsGrid(report: PeriodStatsReport) {
+    val accents = LessScreenThemeTokens.accents
+    val colorScheme = MaterialTheme.colorScheme
     val bestValue = report.bestDay?.let { StatsChartScale.formatDurationMs(it.screenTimeMs) } ?: "—"
     val bestSubtitle = report.bestDay?.date?.format(SHORT_DATE_FMT) ?: "No tracked days yet"
 
@@ -594,6 +652,7 @@ private fun PeriodHighlightsGrid(report: PeriodStatsReport) {
         ) {
             HighlightMetricCard(
                 icon = Icons.AutoMirrored.Rounded.TrendingDown,
+                iconTint = colorScheme.primary,
                 label = "Best Day",
                 value = bestValue,
                 subtitle = bestSubtitle,
@@ -601,6 +660,7 @@ private fun PeriodHighlightsGrid(report: PeriodStatsReport) {
             )
             HighlightMetricCard(
                 icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                iconTint = accents.beastMode,
                 label = "Heaviest Day",
                 value = heaviestValue,
                 subtitle = heaviestSubtitle,
@@ -613,6 +673,7 @@ private fun PeriodHighlightsGrid(report: PeriodStatsReport) {
         ) {
             HighlightMetricCard(
                 icon = Icons.Rounded.Shield,
+                iconTint = accents.shield,
                 label = "Beast Mode",
                 value = "${report.beastModeSessionsInPeriod}",
                 subtitle = opensSubtitle,
@@ -620,6 +681,7 @@ private fun PeriodHighlightsGrid(report: PeriodStatsReport) {
             )
             HighlightMetricCard(
                 icon = Icons.Rounded.Stars,
+                iconTint = accents.xp,
                 label = "XP Earned",
                 value = "+${report.xpEarnedInPeriod}",
                 subtitle = "Streak: ${report.currentStreak}d • Best: ${report.bestStreakInPeriod}d",
@@ -632,6 +694,7 @@ private fun PeriodHighlightsGrid(report: PeriodStatsReport) {
 @Composable
 private fun HighlightMetricCard(
     icon: ImageVector,
+    iconTint: Color,
     label: String,
     value: String,
     subtitle: String,
@@ -640,28 +703,31 @@ private fun HighlightMetricCard(
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
 
-    ElevatedCard(
-        modifier = modifier,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = colorScheme.surfaceContainerLow,
-        ),
-    ) {
+    ScrollOutCard(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(iconTint.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
                 Text(
                     text = label,
                     style = typography.labelLarge,
@@ -672,7 +738,7 @@ private fun HighlightMetricCard(
             }
             Text(
                 text = value,
-                style = typography.headlineSmall,
+                style = typography.headlineSmall.tabular(),
                 fontWeight = FontWeight.Bold,
                 color = colorScheme.onSurface,
                 maxLines = 1,
@@ -680,7 +746,7 @@ private fun HighlightMetricCard(
             )
             Text(
                 text = subtitle,
-                style = typography.bodySmall,
+                style = typography.bodySmall.tabular(),
                 color = colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -702,12 +768,7 @@ private fun TopAppsCard(
     val typography = MaterialTheme.typography
     val visibleApps = if (showAll) apps else apps.take(DEFAULT_TOP_APPS_LIMIT)
 
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = colorScheme.surfaceContainerLow,
-        ),
-    ) {
+    ScrollOutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -758,7 +819,7 @@ private fun TopAppsCard(
                         icon = appIcons[app.packageName],
                     )
                     if (index < visibleApps.lastIndex) {
-                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.65f))
                     }
                 }
             }
@@ -778,6 +839,11 @@ private fun RankedAppRow(
         runCatching { icon?.toBitmap(84, 84)?.asImageBitmap() }.getOrNull()
     }
     val barColor = if (app.isOverLimitToday) colorScheme.error else colorScheme.primary
+    val animatedShare by animateFloatAsState(
+        targetValue = app.relativeToTopAppFraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+        label = "ranked_app_bar_${app.packageName}",
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -790,7 +856,7 @@ private fun RankedAppRow(
         ) {
             Text(
                 text = "$rank.",
-                style = typography.labelMedium,
+                style = typography.labelMedium.tabular(),
                 fontWeight = FontWeight.SemiBold,
                 color = colorScheme.onSurfaceVariant,
             )
@@ -829,26 +895,19 @@ private fun RankedAppRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (app.isRestricted) {
-                        Surface(
-                            color = if (app.isOverLimitToday) {
+                        ScrollOutStatusPill(
+                            text = if (app.isOverLimitToday) "Over limit" else "Restricted",
+                            containerColor = if (app.isOverLimitToday) {
                                 colorScheme.errorContainer
                             } else {
                                 colorScheme.secondaryContainer
                             },
-                            shape = RoundedCornerShape(999.dp),
-                        ) {
-                            Text(
-                                text = if (app.isOverLimitToday) "Over limit" else "Restricted",
-                                style = typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = if (app.isOverLimitToday) {
-                                    colorScheme.onErrorContainer
-                                } else {
-                                    colorScheme.onSecondaryContainer
-                                },
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
+                            contentColor = if (app.isOverLimitToday) {
+                                colorScheme.onErrorContainer
+                            } else {
+                                colorScheme.onSecondaryContainer
+                            },
+                        )
                     }
                 }
 
@@ -860,24 +919,28 @@ private fun RankedAppRow(
                 }
                 Text(
                     text = secondaryParts.joinToString(" • "),
-                    style = typography.bodySmall,
+                    style = typography.bodySmall.tabular(),
                     color = colorScheme.onSurfaceVariant,
                 )
             }
 
             Text(
                 text = StatsChartScale.formatDurationMs(app.foregroundTimeMs),
-                style = typography.titleSmall,
+                style = typography.titleSmall.tabular(),
                 fontWeight = FontWeight.Bold,
                 color = if (app.isOverLimitToday) colorScheme.error else colorScheme.onSurface,
             )
         }
 
         LinearProgressIndicator(
-            progress = { app.relativeToTopAppFraction.coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(),
+            progress = { animatedShare },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(999.dp)),
             color = barColor,
             trackColor = colorScheme.surfaceVariant,
+            strokeCap = StrokeCap.Round,
         )
     }
 }

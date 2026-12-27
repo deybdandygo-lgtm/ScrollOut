@@ -1,5 +1,10 @@
 package com.personal.LessScreen.ui.apps
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,24 +15,25 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -36,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +69,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.personal.LessScreen.core.blocker.BeastModeUiState
+import com.personal.LessScreen.ui.components.ScrollOutCard
+import com.personal.LessScreen.ui.components.ScrollOutStatusPill
+import com.personal.LessScreen.ui.theme.tabular
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -71,6 +83,8 @@ fun AppsScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val colorScheme = MaterialTheme.colorScheme
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var editingApp by remember { mutableStateOf<AppListItemUi?>(null) }
     var showBeastModeDialog by remember { mutableStateOf(false) }
@@ -89,15 +103,42 @@ fun AppsScreen(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = colorScheme.background,
+        contentWindowInsets = WindowInsets.statusBars,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Apps & Limits") },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colorScheme.background,
+                    scrolledContainerColor = colorScheme.surfaceContainerLowest,
+                    titleContentColor = colorScheme.onSurface,
+                ),
+                title = {
+                    Text(
+                        text = "Apps & Limits",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
                 actions = {
                     FilledTonalButton(
                         onClick = { showBeastModeDialog = true },
                         modifier = Modifier.padding(end = 12.dp),
+                        colors = if (uiState.beastModeState.isActive) {
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colorScheme.errorContainer,
+                                contentColor = colorScheme.onErrorContainer,
+                            )
+                        } else {
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colorScheme.secondaryContainer,
+                                contentColor = colorScheme.onSecondaryContainer,
+                            )
+                        },
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.LocalFireDepartment,
@@ -116,7 +157,11 @@ fun AppsScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (uiState.beastModeState.isActive) {
+            AnimatedVisibility(
+                visible = uiState.beastModeState.isActive,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
                 BeastModeLockBanner(
                     state = uiState.beastModeState,
                     onCancelClick = { showCancelBeastModeDialog = true },
@@ -139,6 +184,13 @@ fun AppsScreen(
                     }
                 },
                 singleLine = true,
+                shape = RoundedCornerShape(999.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = colorScheme.surfaceContainerLowest,
+                    unfocusedContainerColor = colorScheme.surfaceContainerLowest,
+                    focusedBorderColor = colorScheme.primary,
+                    unfocusedBorderColor = colorScheme.outlineVariant,
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -159,14 +211,24 @@ fun AppsScreen(
                     FilterChip(
                         selected = uiState.filter == AppFilter.RESTRICTED,
                         onClick = { viewModel.onFilterChange(AppFilter.RESTRICTED) },
-                        label = { Text("Restricted (${uiState.restrictedCount})") },
+                        label = {
+                            Text(
+                                text = "Restricted (${uiState.restrictedCount})",
+                                style = MaterialTheme.typography.labelLarge.tabular(),
+                            )
+                        },
                     )
                 }
                 item {
                     FilterChip(
                         selected = uiState.filter == AppFilter.BEAST_MODE,
                         onClick = { viewModel.onFilterChange(AppFilter.BEAST_MODE) },
-                        label = { Text("Beast Mode (${uiState.beastModeAppCount})") },
+                        label = {
+                            Text(
+                                text = "Beast Mode (${uiState.beastModeAppCount})",
+                                style = MaterialTheme.typography.labelLarge.tabular(),
+                            )
+                        },
                     )
                 }
             }
@@ -176,7 +238,7 @@ fun AppsScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = colorScheme.primary)
                 }
             } else {
                 LazyColumn(
@@ -190,7 +252,10 @@ fun AppsScreen(
                             onRowClick = { editingApp = item },
                             onToggle = { enabled -> viewModel.toggleQuickRestrict(item, enabled) },
                         )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = colorScheme.outlineVariant.copy(alpha = 0.65f),
+                        )
                     }
                 }
             }
@@ -231,6 +296,7 @@ private fun BeastModeLockBanner(
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val countdown = formatCountdown(state.remainingMs)
     val unlockClock = remember(state.endEpochMs) {
         Instant.ofEpochMilli(state.endEpochMs)
@@ -238,11 +304,10 @@ private fun BeastModeLockBanner(
             .toLocalTime()
             .format(DateTimeFormatter.ofPattern("HH:mm"))
     }
-    ElevatedCard(
+    ScrollOutCard(
         modifier = modifier,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-        ),
+        containerColor = colorScheme.errorContainer,
+        borderColor = colorScheme.error.copy(alpha = 0.35f),
     ) {
         Row(
             modifier = Modifier
@@ -254,25 +319,25 @@ private fun BeastModeLockBanner(
             Icon(
                 imageVector = Icons.Rounded.Lock,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
+                tint = colorScheme.onErrorContainer,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Beast Mode Active • $countdown left",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.tabular(),
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = colorScheme.onErrorContainer,
                 )
                 Text(
                     text = "Settings & limit editing are locked until $unlockClock.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = colorScheme.onErrorContainer,
                 )
             }
             TextButton(onClick = onCancelClick) {
                 Text(
                     text = "Cancel",
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = colorScheme.onErrorContainer,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -288,6 +353,7 @@ private fun AppLimitRow(
     onRowClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val iconBitmap = remember(item.packageName, item.icon) {
         runCatching { item.icon?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull()
     }
@@ -311,48 +377,61 @@ private fun AppLimitRow(
                 imageVector = Icons.Rounded.Apps,
                 contentDescription = item.appLabel,
                 modifier = Modifier.size(42.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = colorScheme.onSurfaceVariant,
             )
         }
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text(
                 text = item.appLabel,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = "${item.usedMinutesToday}m • ${item.opensToday} opens today",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = colorScheme.onSurfaceVariant,
             )
             if (item.isRestricted) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     item.dailyLimitMinutes?.let { mins ->
-                        AssistChip(
-                            onClick = onRowClick,
-                            label = { Text("${item.usedMinutesToday} / ${mins}m") },
+                        ScrollOutStatusPill(
+                            text = "${item.usedMinutesToday} / ${mins}m",
+                            containerColor = colorScheme.secondaryContainer,
+                            contentColor = colorScheme.onSecondaryContainer,
+                            tabularNumerals = true,
                         )
                     }
                     item.perOpenLimitMinutes?.let { perOpen ->
-                        AssistChip(
-                            onClick = onRowClick,
-                            label = { Text("${perOpen}m / open") },
+                        ScrollOutStatusPill(
+                            text = "${perOpen}m / open",
+                            containerColor = colorScheme.surfaceVariant,
+                            contentColor = colorScheme.onSurfaceVariant,
+                            tabularNumerals = true,
                         )
                     }
                     item.maxDailyOpens?.let { opens ->
-                        AssistChip(
-                            onClick = onRowClick,
-                            label = { Text("${item.opensToday} / $opens opens") },
+                        ScrollOutStatusPill(
+                            text = "${item.opensToday} / $opens opens",
+                            containerColor = colorScheme.secondaryContainer,
+                            contentColor = colorScheme.onSecondaryContainer,
+                            tabularNumerals = true,
                         )
                     }
                     if (item.blockInBeastMode) {
-                        AssistChip(onClick = onRowClick, label = { Text("Beast") })
+                        ScrollOutStatusPill(
+                            text = "Beast",
+                            containerColor = colorScheme.errorContainer,
+                            contentColor = colorScheme.onErrorContainer,
+                        )
                     }
                 }
             }

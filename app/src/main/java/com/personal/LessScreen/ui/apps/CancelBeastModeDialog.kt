@@ -28,7 +28,7 @@ fun CancelBeastModeDialog(
         title = { Text("Cancel Beast Mode Early?") },
         text = {
             Text(
-                text = "Android Settings and LessScreen limit editing will unlock immediately, and this session will not earn a Beast Mode XP bonus.",
+                text = "Android Settings and ScrollOut limit editing will unlock immediately, and this session will not earn a Beast Mode XP bonus.",
                 style = MaterialTheme.typography.bodyMedium,
             )
         },

@@ -10,6 +10,7 @@ import com.personal.LessScreen.core.permissions.PermissionState
 import com.personal.LessScreen.core.usage.AppUsageStats
 import com.personal.LessScreen.core.usage.UsageQueryProvider
 import com.personal.LessScreen.data.preferences.PreferencesManager
+import com.personal.LessScreen.data.preferences.ThemeMode
 import com.personal.LessScreen.data.repository.BlockerRepository
 import com.personal.LessScreen.data.repository.DashboardData
 import com.personal.LessScreen.data.repository.InstalledAppInfo
@@ -50,6 +51,8 @@ class DashboardViewModel(
         todayUsageFlow = todayUsageFlow,
         installedAppsFlow = installedAppsFlow,
     )
+
+    val themeMode: StateFlow<ThemeMode> = preferencesManager.themeMode
 
     val uiState: StateFlow<DashboardUiState> = combine(
         isRefreshing,
@@ -118,6 +121,12 @@ class DashboardViewModel(
 
     fun refreshPermissions() {
         permissionHelper.refresh()
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            preferencesManager.setThemeMode(mode)
+        }
     }
 
     fun createNotificationSettingsIntent() = permissionHelper.createNotificationSettingsIntent()

@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">LessScreen</string>
-    <string name="accessibility_service_description">Detects when a restricted app enters the foreground so LessScreen can enforce your personal screen time limits and Beast Mode focus sessions. Never reads screen content and works 100% offline.</string>
+    <string name="app_name">ScrollOut</string>
+    <string name="accessibility_service_description">Detects when a restricted app enters the foreground so ScrollOut can enforce your personal screen time limits and Beast Mode focus sessions. Never reads screen content and works 100% offline.</string>
 </resources>

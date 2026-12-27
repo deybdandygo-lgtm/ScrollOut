@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import com.personal.LessScreen.ui.theme.tabular
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -52,8 +53,8 @@ fun BeastModeDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Choose how long to lock distractions. Until $unlockTimeFormatted, Android Settings and LessScreen limit editing will be locked, and $beastModeAppCount Beast-Mode app(s) will be blocked.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "Choose how long to lock distractions. Until $unlockTimeFormatted, Android Settings and ScrollOut limit editing will be locked, and $beastModeAppCount Beast-Mode app(s) will be blocked.",
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -80,7 +81,10 @@ fun BeastModeDialog(
                     onDismiss()
                 }
             ) {
-                Text("Lock Until $unlockTimeFormatted")
+                Text(
+                    text = "Lock Until $unlockTimeFormatted",
+                    style = MaterialTheme.typography.labelLarge.tabular(),
+                )
             }
         },
         dismissButton = {

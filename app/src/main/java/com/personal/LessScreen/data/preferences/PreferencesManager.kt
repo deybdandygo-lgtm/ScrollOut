@@ -31,12 +31,18 @@ private val Context.lessScreenDataStore: DataStore<Preferences> by preferencesDa
  * Offline-first Jetpack DataStore manager for app settings, Beast Mode session timestamps,
  * and onboarding/rollover flags.
  */
-class PreferencesManager(
-    context: Context,
+class PreferencesManager internal constructor(
+    private val dataStore: DataStore<Preferences>,
     appScope: CoroutineScope,
 ) : StrictModeStateProvider {
 
-    private val dataStore = context.applicationContext.lessScreenDataStore
+    constructor(
+        context: Context,
+        appScope: CoroutineScope,
+    ) : this(
+        dataStore = context.applicationContext.lessScreenDataStore,
+        appScope = appScope,
+    )
 
     private val safeData: Flow<Preferences> = dataStore.data.catch { error ->
         if (error is IOException) {
@@ -59,6 +65,10 @@ class PreferencesManager(
 
     val lastRolloverDateIso: Flow<String?> = safeData
         .map { prefs -> prefs[KEY_LAST_ROLLOVER_DATE_ISO] }
+
+    val themeMode: StateFlow<ThemeMode> = safeData
+        .map { prefs -> ThemeMode.fromStorageValue(prefs[KEY_THEME_MODE]) }
+        .stateIn(appScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
 
     suspend fun startBeastMode(
         durationMinutes: Int,
@@ -142,6 +152,12 @@ class PreferencesManager(
         }
     }
 
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { prefs ->
+            prefs[KEY_THEME_MODE] = mode.storageValue
+        }
+    }
+
     private fun readSnapshot(prefs: Preferences): BeastModeSessionSnapshot =
         BeastModeSessionSnapshot(
             activeEndEpochMs = prefs[KEY_BEAST_MODE_END_EPOCH_MS] ?: 0L,
@@ -173,5 +189,6 @@ class PreferencesManager(
         private val KEY_BEAST_MODE_SESSIONS_DATE_ISO = stringPreferencesKey("beast_mode_sessions_date_iso")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         private val KEY_LAST_ROLLOVER_DATE_ISO = stringPreferencesKey("last_rollover_date_iso")
+        internal val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
     }
 }
