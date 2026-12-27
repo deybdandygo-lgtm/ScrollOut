@@ -202,8 +202,8 @@ fun AppsScreen(
             item = target,
             isLocked = uiState.beastModeState.isActive,
             onDismiss = { editingApp = null },
-            onSave = { enabled, dailyMins, maxOpens, blockInBeast ->
-                viewModel.saveAppLimit(target, enabled, dailyMins, maxOpens, blockInBeast)
+            onSave = { enabled, dailyMins, perOpenMins, maxOpens, blockInBeast ->
+                viewModel.saveAppLimit(target, enabled, dailyMins, perOpenMins, maxOpens, blockInBeast)
             },
             onRemove = { viewModel.removeAppLimit(target.packageName) },
         )
@@ -337,6 +337,12 @@ private fun AppLimitRow(
                         AssistChip(
                             onClick = onRowClick,
                             label = { Text("${item.usedMinutesToday} / ${mins}m") },
+                        )
+                    }
+                    item.perOpenLimitMinutes?.let { perOpen ->
+                        AssistChip(
+                            onClick = onRowClick,
+                            label = { Text("${perOpen}m / open") },
                         )
                     }
                     item.maxDailyOpens?.let { opens ->

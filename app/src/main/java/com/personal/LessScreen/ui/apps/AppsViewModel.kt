@@ -33,6 +33,7 @@ data class AppListItemUi(
     val icon: Drawable?,
     val isRestricted: Boolean,
     val dailyLimitMinutes: Int?,
+    val perOpenLimitMinutes: Int?,
     val maxDailyOpens: Int?,
     val blockInBeastMode: Boolean,
     val usedMinutesToday: Int,
@@ -93,6 +94,7 @@ class AppsViewModel(
                 icon = app.icon,
                 isRestricted = rule?.isEnabled == true,
                 dailyLimitMinutes = rule?.dailyLimitMinutes,
+                perOpenLimitMinutes = rule?.perOpenLimitMinutes,
                 maxDailyOpens = rule?.maxDailyOpens,
                 blockInBeastMode = rule?.blockInBeastMode == true,
                 usedMinutesToday = ((stats?.foregroundTimeMs ?: 0L) / 60_000L).toInt(),
@@ -181,6 +183,7 @@ class AppsViewModel(
         item: AppListItemUi,
         isEnabled: Boolean,
         dailyLimitMinutes: Int?,
+        perOpenLimitMinutes: Int?,
         maxDailyOpens: Int?,
         blockInBeastMode: Boolean,
     ) {
@@ -191,6 +194,7 @@ class AppsViewModel(
                     appLabel = item.appLabel,
                     isEnabled = isEnabled,
                     dailyLimitMinutes = dailyLimitMinutes,
+                    perOpenLimitMinutes = perOpenLimitMinutes,
                     maxDailyOpens = maxDailyOpens,
                     blockInBeastMode = blockInBeastMode,
                 )

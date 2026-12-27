@@ -1,7 +1,11 @@
 package com.personal.LessScreen.ui.onboarding
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
@@ -28,6 +33,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +54,16 @@ fun OnboardingScreen(
 ) {
     val permissionState by viewModel.permissionState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        viewModel.refreshPermissions()
+        if (!granted && askedNotificationPermission) {
+            // If denied permanently on subsequent taps, let user open notification settings directly.
+        }
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshPermissions()
@@ -111,6 +129,30 @@ fun OnboardingScreen(
                 launchSettingsSafe(context, viewModel.createOverlayIntent())
             },
         )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            PermissionStepCard(
+                stepNumber = 4,
+                title = "Live Session Notifications",
+                badgeText = "Recommended",
+                description = "Shows a quiet status-bar timer while a restricted app is open so you can see remaining session time and opens at a glance. Blocking still works if skipped.",
+                icon = Icons.Rounded.NotificationsActive,
+                isGranted = permissionState.hasNotificationPermission,
+                buttonText = if (askedNotificationPermission) "Open Notification Settings" else "Allow Notifications",
+                onClick = {
+                    if (!askedNotificationPermission) {
+                        askedNotificationPermission = true
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        launchSettingsSafe(
+                            context = context,
+                            primary = viewModel.createNotificationSettingsIntent(),
+                            fallback = viewModel.createAppDetailsSettingsIntent(),
+                        )
+                    }
+                },
+            )
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 

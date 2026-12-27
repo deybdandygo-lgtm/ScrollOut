@@ -9,12 +9,18 @@ data class AppBlockRule(
     val packageName: String,
     val isEnabled: Boolean = true,
     val dailyLimitMinutes: Int? = null,
+    val perOpenLimitMinutes: Int? = null,
     val maxDailyOpens: Int? = null,
     val blockInBeastMode: Boolean = false,
 )
 
 sealed interface BlockReason {
     data class DailyTimeLimitReached(val usedMinutes: Int, val limitMinutes: Int) : BlockReason
+    data class PerOpenTimeLimitReached(
+        val sessionLimitMinutes: Int,
+        val opensUsedToday: Int,
+        val maxDailyOpens: Int?,
+    ) : BlockReason
     data class OpenCountLimitReached(val opensUsed: Int, val maxOpens: Int) : BlockReason
     data class BeastModeActive(val endEpochMs: Long) : BlockReason
     data class BeastModeSettingsLocked(val endEpochMs: Long) : BlockReason

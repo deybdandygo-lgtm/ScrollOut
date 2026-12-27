@@ -51,6 +51,7 @@ fun AppLimitBottomSheet(
     onSave: (
         isEnabled: Boolean,
         dailyLimitMinutes: Int?,
+        perOpenLimitMinutes: Int?,
         maxDailyOpens: Int?,
         blockInBeastMode: Boolean,
     ) -> Unit,
@@ -61,10 +62,16 @@ fun AppLimitBottomSheet(
     // Default to enabled when configuring a new app so time & open-count controls are immediately interactive.
     var isEnabled by remember(item.packageName) { mutableStateOf(true) }
     var hasTimeLimit by remember(item.packageName) {
-        mutableStateOf(item.dailyLimitMinutes != null || !item.isRestricted)
+        mutableStateOf(item.dailyLimitMinutes != null || (!item.isRestricted && item.perOpenLimitMinutes == null))
     }
     var limitMinutes by remember(item.packageName) {
         mutableIntStateOf(item.dailyLimitMinutes ?: 30)
+    }
+    var hasPerOpenLimit by remember(item.packageName) {
+        mutableStateOf(item.perOpenLimitMinutes != null)
+    }
+    var perOpenMinutes by remember(item.packageName) {
+        mutableIntStateOf(item.perOpenLimitMinutes ?: 5)
     }
     var hasOpenLimit by remember(item.packageName) {
         mutableStateOf(item.maxDailyOpens != null)
@@ -195,6 +202,79 @@ fun AppLimitBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    Text("Time Limit Per Open", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = if (hasPerOpenLimit) "Max ${perOpenMinutes}m per open" else "No per-open limit",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = hasPerOpenLimit,
+                    onCheckedChange = { hasPerOpenLimit = it },
+                    enabled = !isLocked && isEnabled,
+                )
+            }
+
+            if (hasPerOpenLimit) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 3, 5, 10, 15, 30).forEach { preset ->
+                        FilterChip(
+                            selected = perOpenMinutes == preset,
+                            onClick = { perOpenMinutes = preset },
+                            enabled = !isLocked && isEnabled,
+                            label = { Text("${preset}m") },
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Minutes per session", style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { perOpenMinutes = (perOpenMinutes - 1).coerceAtLeast(1) },
+                            enabled = !isLocked && isEnabled && perOpenMinutes > 1,
+                        ) {
+                            Icon(Icons.Rounded.Remove, contentDescription = "Decrease session minutes")
+                        }
+                        Text(
+                            text = "${perOpenMinutes}m",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                        IconButton(
+                            onClick = { perOpenMinutes = (perOpenMinutes + 1).coerceAtMost(60) },
+                            enabled = !isLocked && isEnabled && perOpenMinutes < 60,
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = "Increase session minutes")
+                        }
+                    }
+                }
+
+                Slider(
+                    value = perOpenMinutes.toFloat(),
+                    onValueChange = { raw ->
+                        perOpenMinutes = raw.roundToInt().coerceIn(1, 60)
+                    },
+                    valueRange = 1f..60f,
+                    steps = 58,
+                    enabled = !isLocked && isEnabled,
+                )
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Daily Open-Count Cap", style = MaterialTheme.typography.bodyLarge)
                     Text(
                         text = if (hasOpenLimit) "Max $maxOpens opens/day" else "Unlimited opens",
@@ -284,6 +364,7 @@ fun AppLimitBottomSheet(
                         onSave(
                             isEnabled,
                             if (hasTimeLimit) limitMinutes else null,
+                            if (hasPerOpenLimit) perOpenMinutes else null,
                             if (hasOpenLimit) maxOpens else null,
                             blockInBeastMode,
                         )

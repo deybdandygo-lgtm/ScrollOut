@@ -10,6 +10,7 @@ data class RestrictedAppEntity(
     val appLabel: String,
     val isEnabled: Boolean = true,
     val dailyLimitMinutes: Int? = null,
+    val perOpenLimitMinutes: Int? = null,
     val maxDailyOpens: Int? = null,
     val blockInBeastMode: Boolean = false,
     val updatedAtEpochMs: Long = System.currentTimeMillis(),
@@ -19,6 +20,7 @@ fun RestrictedAppEntity.toBlockRule(): AppBlockRule = AppBlockRule(
     packageName = packageName,
     isEnabled = isEnabled,
     dailyLimitMinutes = dailyLimitMinutes,
+    perOpenLimitMinutes = perOpenLimitMinutes,
     maxDailyOpens = maxDailyOpens,
     blockInBeastMode = blockInBeastMode,
 )

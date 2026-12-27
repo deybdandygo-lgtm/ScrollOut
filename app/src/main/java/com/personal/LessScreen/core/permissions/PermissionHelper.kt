@@ -1,15 +1,18 @@
 package com.personal.LessScreen.core.permissions
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import androidx.core.content.ContextCompat
 import com.personal.LessScreen.core.blocker.AppBlockerService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +25,7 @@ data class PermissionState(
     val hasUsageStats: Boolean = false,
     val hasAccessibilityService: Boolean = false,
     val hasOverlayPermission: Boolean = false,
+    val hasNotificationPermission: Boolean = true,
 ) {
     val corePermissionsGranted: Boolean
         get() = hasUsageStats && hasAccessibilityService
@@ -96,6 +100,16 @@ class PermissionHelper(private val context: Context) {
         Settings.canDrawOverlays(appContext)
     }.getOrDefault(false)
 
+    fun hasNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return runCatching {
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+    }
+
     fun createUsageAccessSettingsIntent(): Intent =
         Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
             data = Uri.fromParts("package", appContext.packageName, null)
@@ -120,9 +134,24 @@ class PermissionHelper(private val context: Context) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
+    fun createNotificationSettingsIntent(): Intent =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun createAppDetailsSettingsIntent(): Intent =
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", appContext.packageName, null),
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
     private fun readCurrentState(): PermissionState = PermissionState(
         hasUsageStats = hasUsageStatsPermission(),
         hasAccessibilityService = isAccessibilityServiceEnabled(),
         hasOverlayPermission = hasOverlayPermission(),
+        hasNotificationPermission = hasNotificationPermission(),
     )
 }

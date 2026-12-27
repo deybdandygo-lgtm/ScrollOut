@@ -121,12 +121,21 @@ class ShieldActivity : ComponentActivity() {
         val reasonType = intent?.getStringExtra(EXTRA_REASON_TYPE).orEmpty()
         val used = intent?.getIntExtra(EXTRA_USED_VALUE, 0) ?: 0
         val limit = intent?.getIntExtra(EXTRA_LIMIT_VALUE, 0) ?: 0
+        val remainingOpens = intent?.getIntExtra(EXTRA_REMAINING_OPENS, -1) ?: -1
         val endMs = intent?.getLongExtra(EXTRA_BEAST_MODE_END_MS, 0L) ?: 0L
         val streak = intent?.getIntExtra(EXTRA_STREAK_DAYS, -1) ?: -1
 
         val (title, reason) = when (reasonType) {
             REASON_DAILY_TIME -> "Time's Up for $label" to
                 "You've used ${used}m of your ${limit}m daily limit."
+            REASON_PER_OPEN_TIME -> "Session Limit Reached" to when {
+                remainingOpens > 0 ->
+                    "Your ${limit}m session for $label has ended. You have $remainingOpens open${if (remainingOpens == 1) "" else "s"} left today."
+                remainingOpens == 0 ->
+                    "Your ${limit}m session for $label has ended. You have no opens left today."
+                else ->
+                    "Your ${limit}m per-open session for $label has ended. Close the app and stay present."
+            }
             REASON_OPEN_COUNT -> "Open Limit Reached" to
                 "$label was opened $used times today (limit: $limit)."
             REASON_BEAST_MODE -> "Beast Mode Active" to
@@ -167,10 +176,12 @@ class ShieldActivity : ComponentActivity() {
         private const val EXTRA_REASON_TYPE = "extra_reason_type"
         private const val EXTRA_USED_VALUE = "extra_used_value"
         private const val EXTRA_LIMIT_VALUE = "extra_limit_value"
+        private const val EXTRA_REMAINING_OPENS = "extra_remaining_opens"
         private const val EXTRA_BEAST_MODE_END_MS = "extra_beast_mode_end_ms"
         private const val EXTRA_STREAK_DAYS = "extra_streak_days"
 
         private const val REASON_DAILY_TIME = "daily_time"
+        private const val REASON_PER_OPEN_TIME = "per_open_time"
         private const val REASON_OPEN_COUNT = "open_count"
         private const val REASON_BEAST_MODE = "beast_mode"
         private const val REASON_BEAST_SETTINGS = "beast_settings"
@@ -192,6 +203,15 @@ class ShieldActivity : ComponentActivity() {
                     putExtra(EXTRA_REASON_TYPE, REASON_DAILY_TIME)
                     putExtra(EXTRA_USED_VALUE, reason.usedMinutes)
                     putExtra(EXTRA_LIMIT_VALUE, reason.limitMinutes)
+                }
+                is BlockReason.PerOpenTimeLimitReached -> {
+                    putExtra(EXTRA_REASON_TYPE, REASON_PER_OPEN_TIME)
+                    putExtra(EXTRA_LIMIT_VALUE, reason.sessionLimitMinutes)
+                    putExtra(EXTRA_USED_VALUE, reason.opensUsedToday)
+                    val remainingOpens = reason.maxDailyOpens?.let {
+                        (it - reason.opensUsedToday).coerceAtLeast(0)
+                    } ?: -1
+                    putExtra(EXTRA_REMAINING_OPENS, remainingOpens)
                 }
                 is BlockReason.OpenCountLimitReached -> {
                     putExtra(EXTRA_REASON_TYPE, REASON_OPEN_COUNT)

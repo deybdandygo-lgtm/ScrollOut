@@ -116,6 +116,13 @@ class DashboardViewModel(
         }
     }
 
+    fun refreshPermissions() {
+        permissionHelper.refresh()
+    }
+
+    fun createNotificationSettingsIntent() = permissionHelper.createNotificationSettingsIntent()
+    fun createAppDetailsSettingsIntent() = permissionHelper.createAppDetailsSettingsIntent()
+
     companion object {
         fun factory(
             statsRepository: StatsRepository,

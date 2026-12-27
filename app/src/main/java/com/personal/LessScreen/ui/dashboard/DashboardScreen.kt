@@ -1,5 +1,9 @@
 package com.personal.LessScreen.ui.dashboard
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -45,12 +50,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,10 +81,19 @@ fun DashboardScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val data = uiState.dashboardData
     val accents = LessScreenThemeTokens.accents
+    val context = LocalContext.current
 
     var showGoalDialog by remember { mutableStateOf(false) }
     var showBeastModeDialog by remember { mutableStateOf(false) }
     var showCancelBeastModeDialog by remember { mutableStateOf(false) }
+    var notificationBannerDismissed by rememberSaveable { mutableStateOf(false) }
+    var askedNotificationOnce by rememberSaveable { mutableStateOf(false) }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.refreshPermissions()
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refresh()
@@ -106,6 +122,33 @@ fun DashboardScreen(
                 if (!uiState.permissionState.corePermissionsGranted) {
                     item(key = "permission_warning") {
                         PermissionWarningBanner(onFixPermissions = onFixPermissions)
+                    }
+                }
+
+                if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !uiState.permissionState.hasNotificationPermission &&
+                    !notificationBannerDismissed
+                ) {
+                    item(key = "notification_permission_banner") {
+                        NotificationPermissionBanner(
+                            onEnable = {
+                                if (!askedNotificationOnce) {
+                                    askedNotificationOnce = true
+                                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    val launched = runCatching {
+                                        context.startActivity(viewModel.createNotificationSettingsIntent())
+                                    }.isSuccess
+                                    if (!launched) {
+                                        runCatching {
+                                            context.startActivity(viewModel.createAppDetailsSettingsIntent())
+                                        }
+                                    }
+                                }
+                            },
+                            onDismiss = { notificationBannerDismissed = true },
+                        )
                     }
                 }
 
@@ -280,6 +323,51 @@ fun DashboardScreen(
             onDismiss = { showCancelBeastModeDialog = false },
             onConfirmCancel = { viewModel.cancelBeastMode() },
         )
+    }
+}
+
+@Composable
+private fun NotificationPermissionBanner(
+    onEnable: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.NotificationsActive,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Enable Live Session Timer",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Text(
+                    text = "Allow notifications to see remaining session time in your status bar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            TextButton(onClick = onDismiss) {
+                Text("Dismiss")
+            }
+            TextButton(onClick = onEnable) {
+                Text("Enable", fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
@@ -488,6 +576,12 @@ private fun AppUsageProgressRow(app: AppUsageProgressUi) {
                 }
 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    app.perOpenLimitMinutes?.let { perOpen ->
+                        AssistChip(
+                            onClick = {},
+                            label = { Text("${perOpen}m / open") },
+                        )
+                    }
                     app.maxDailyOpens?.let { cap ->
                         AssistChip(
                             onClick = {},

@@ -38,6 +38,25 @@ class SystemPackageFilter(context: Context) {
     fun isSettingsPackage(packageName: String): Boolean =
         packageName == ProtectedPackages.ANDROID_SETTINGS
 
+    fun isImePackage(packageName: String): Boolean =
+        packageName in resolveEnabledImePackages()
+
+    /**
+     * Returns true for transient overlays (soft keyboards, volume HUDs, heads-up overlays)
+     * that should not interrupt an active restricted-app session.
+     * Home, LessScreen itself, Dialer, Keyguard, and Recents are NOT transient overlays.
+     */
+    fun isTransientSystemOverlay(packageName: String, className: String?): Boolean {
+        if (isImePackage(packageName)) return true
+        if (packageName == "android") return true
+        if (packageName == "com.android.systemui") {
+            val cls = className.orEmpty()
+            return !cls.contains("Keyguard", ignoreCase = true) &&
+                !cls.contains("Recents", ignoreCase = true)
+        }
+        return false
+    }
+
     private fun resolveDefaultHomePackage(): String? = runCatching {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)

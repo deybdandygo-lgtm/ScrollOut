@@ -21,6 +21,7 @@ data class AppUsageProgressUi(
     val foregroundTimeMs: Long,
     val usedMinutes: Int,
     val dailyLimitMinutes: Int?,
+    val perOpenLimitMinutes: Int?,
     val opensToday: Int,
     val maxDailyOpens: Int?,
     val blockInBeastMode: Boolean,
@@ -124,6 +125,7 @@ class StatsRepository(
                     foregroundTimeMs = fgMs,
                     usedMinutes = usedMinutes,
                     dailyLimitMinutes = timeLimit,
+                    perOpenLimitMinutes = rule?.perOpenLimitMinutes,
                     opensToday = opensToday,
                     maxDailyOpens = openLimit,
                     blockInBeastMode = rule?.blockInBeastMode == true,
@@ -133,7 +135,11 @@ class StatsRepository(
                     isOverLimit = overTime || overOpens,
                 )
             }.sortedWith(
-                compareByDescending<AppUsageProgressUi> { it.dailyLimitMinutes != null || it.maxDailyOpens != null }
+                compareByDescending<AppUsageProgressUi> {
+                    it.dailyLimitMinutes != null ||
+                        it.maxDailyOpens != null ||
+                        it.perOpenLimitMinutes != null
+                }
                     .thenByDescending { it.maxProgressFraction }
                     .thenByDescending { it.foregroundTimeMs }
             )

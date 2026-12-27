@@ -20,6 +20,8 @@ class OnboardingViewModel(
     fun createUsageAccessFallbackIntent() = permissionHelper.createUsageAccessFallbackIntent()
     fun createAccessibilityIntent() = permissionHelper.createAccessibilitySettingsIntent()
     fun createOverlayIntent() = permissionHelper.createOverlaySettingsIntent()
+    fun createNotificationSettingsIntent() = permissionHelper.createNotificationSettingsIntent()
+    fun createAppDetailsSettingsIntent() = permissionHelper.createAppDetailsSettingsIntent()
 
     companion object {
         fun factory(permissionHelper: PermissionHelper): ViewModelProvider.Factory =
