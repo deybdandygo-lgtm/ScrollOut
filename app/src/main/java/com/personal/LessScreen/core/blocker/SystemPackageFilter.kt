@@ -1,0 +1,60 @@
+package com.personal.LessScreen.core.blocker
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.view.inputmethod.InputMethodManager
+
+object ProtectedPackages {
+    const val ANDROID_SETTINGS = "com.android.settings"
+}
+
+/**
+ * Identifies essential system/UI packages that must never be blocked so the user
+ * can never lock themselves out of their home screen, keyboard, or emergency calls.
+ */
+class SystemPackageFilter(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val packageManager = appContext.packageManager
+
+    private val staticProtected = setOf(
+        appContext.packageName,
+        "com.android.systemui",
+        "android",
+        "com.android.phone",
+        "com.android.server.telecom",
+        "com.android.emergency",
+    )
+
+    fun isProtected(packageName: String): Boolean {
+        if (packageName in staticProtected) return true
+        if (packageName == resolveDefaultHomePackage()) return true
+        if (packageName == resolveDefaultDialerPackage()) return true
+        if (packageName in resolveEnabledImePackages()) return true
+        return false
+    }
+
+    fun isSettingsPackage(packageName: String): Boolean =
+        packageName == ProtectedPackages.ANDROID_SETTINGS
+
+    private fun resolveDefaultHomePackage(): String? = runCatching {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo
+            ?.packageName
+    }.getOrNull()
+
+    private fun resolveDefaultDialerPackage(): String? = runCatching {
+        val intent = Intent(Intent.ACTION_DIAL)
+        packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo
+            ?.packageName
+    }.getOrNull()
+
+    private fun resolveEnabledImePackages(): Set<String> = runCatching {
+        val imm = appContext.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            ?: return@runCatching emptySet()
+        imm.enabledInputMethodList.mapTo(HashSet()) { it.packageName }
+    }.getOrDefault(emptySet())
+}
