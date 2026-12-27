@@ -20,6 +20,8 @@ import com.personal.LessScreen.ui.apps.AppsScreen
 import com.personal.LessScreen.ui.apps.AppsViewModel
 import com.personal.LessScreen.ui.dashboard.DashboardScreen
 import com.personal.LessScreen.ui.dashboard.DashboardViewModel
+import com.personal.LessScreen.ui.stats.StatsScreen
+import com.personal.LessScreen.ui.stats.StatsViewModel
 
 @Composable
 fun LessScreenNavHost(
@@ -77,6 +79,23 @@ fun LessScreenNavHost(
                 )
                 DashboardScreen(
                     viewModel = dashboardVm,
+                    onFixPermissions = onRequestOnboarding,
+                )
+            }
+
+            composable(AppDestination.STATS.route) {
+                val statsVm: StatsViewModel = viewModel(
+                    factory = StatsViewModel.factory(
+                        statsRepository = container.statsRepository,
+                        usageTracker = container.usageTracker,
+                        installedAppsRepository = container.installedAppsRepository,
+                        preferencesManager = container.preferencesManager,
+                        permissionHelper = container.permissionHelper,
+                        database = container.database,
+                    )
+                )
+                StatsScreen(
+                    viewModel = statsVm,
                     onFixPermissions = onRequestOnboarding,
                 )
             }

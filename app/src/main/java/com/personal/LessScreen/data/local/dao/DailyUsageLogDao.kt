@@ -16,4 +16,10 @@ interface DailyUsageLogDao {
 
     @Query("SELECT * FROM daily_usage_logs WHERE dateIso = :dateIso")
     suspend fun getForDate(dateIso: String): List<DailyUsageLogEntity>
+
+    @Query("SELECT * FROM daily_usage_logs WHERE dateIso BETWEEN :startDateIso AND :endDateIso")
+    fun observeRange(startDateIso: String, endDateIso: String): Flow<List<DailyUsageLogEntity>>
+
+    @Query("SELECT * FROM daily_usage_logs WHERE dateIso BETWEEN :startDateIso AND :endDateIso")
+    suspend fun getRange(startDateIso: String, endDateIso: String): List<DailyUsageLogEntity>
 }

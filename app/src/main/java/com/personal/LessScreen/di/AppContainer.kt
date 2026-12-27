@@ -15,6 +15,7 @@ import com.personal.LessScreen.data.repository.InstalledAppsRepository
 import com.personal.LessScreen.data.repository.StatsRepository
 import com.personal.LessScreen.domain.extensions.BlockerEventHook
 import com.personal.LessScreen.domain.gamification.GamificationManager
+import com.personal.LessScreen.domain.stats.StatsAggregator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +35,7 @@ interface AppContainer {
     val blockerRepository: BlockerRepository
     val installedAppsRepository: InstalledAppsRepository
     val gamificationManager: GamificationManager
+    val statsAggregator: StatsAggregator
     val statsRepository: StatsRepository
     val blockingRuleProvider: BlockingRuleProvider
     val strictModeStateProvider: StrictModeStateProvider
@@ -49,12 +51,12 @@ class DefaultAppContainer(context: Context) : AppContainer {
         PermissionHelper(appContext)
     }
 
-    override val usageTracker: UsageQueryProvider by lazy {
-        UsageTracker(appContext, permissionHelper)
-    }
-
     override val systemPackageFilter: SystemPackageFilter by lazy {
         SystemPackageFilter(appContext)
+    }
+
+    override val usageTracker: UsageQueryProvider by lazy {
+        UsageTracker(appContext, permissionHelper, systemPackageFilter)
     }
 
     override val database: LessScreenDatabase by lazy {
@@ -85,11 +87,16 @@ class DefaultAppContainer(context: Context) : AppContainer {
         GamificationManager()
     }
 
+    override val statsAggregator: StatsAggregator by lazy {
+        StatsAggregator()
+    }
+
     override val statsRepository: StatsRepository by lazy {
         StatsRepository(
             database = database,
             preferencesManager = preferencesManager,
             gamificationManager = gamificationManager,
+            statsAggregator = statsAggregator,
         )
     }
 

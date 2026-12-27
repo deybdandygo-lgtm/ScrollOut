@@ -104,4 +104,38 @@ class UsageEventsAggregatorTest {
         val result = UsageEventsAggregator.aggregate(unsorted, 0L, 30_000L)
         assertEquals(15_000L, result["com.app.a"]?.foregroundTimeMs)
     }
+
+    @Test
+    fun `aggregateSnapshot splits cross-hour sessions and filters excluded launcher after closing session`() {
+        val hourMs = 3_600_000L
+        val boundaries = LongArray(25) { h -> h * hourMs }
+        val events = listOf(
+            // User app runs from 00:50 to 01:15 (10m in hour 0, 15m in hour 1)
+            NormalizedUsageEvent("com.social.app", 50 * 60_000L, NormalizedEventType.FOREGROUND),
+            // Launcher foreground closes social session and resets lastForegroundPackage
+            NormalizedUsageEvent("com.android.launcher", hourMs + 15 * 60_000L, NormalizedEventType.FOREGROUND),
+            NormalizedUsageEvent("com.android.launcher", hourMs + 25 * 60_000L, NormalizedEventType.BACKGROUND),
+            // Returning from launcher to the same app increments openCount to 2
+            NormalizedUsageEvent("com.social.app", hourMs + 30 * 60_000L, NormalizedEventType.FOREGROUND),
+            NormalizedUsageEvent("com.social.app", hourMs + 40 * 60_000L, NormalizedEventType.BACKGROUND),
+        )
+
+        val snapshot = UsageEventsAggregator.aggregateSnapshot(
+            events = events,
+            hourBoundariesMs = boundaries,
+            windowEndMs = 24 * hourMs,
+            excludedPackages = setOf("com.android.launcher"),
+        )
+
+        // Launcher excluded from perAppUsage & hourlyUsageMs, but social app openCount == 2
+        assertEquals(setOf("com.social.app"), snapshot.perAppUsage.keys)
+        assertEquals(2, snapshot.perAppUsage["com.social.app"]?.openCount)
+        assertEquals(35 * 60_000L, snapshot.perAppUsage["com.social.app"]?.foregroundTimeMs)
+        assertEquals(10 * 60_000L, snapshot.hourlyUsageMs[0])
+        assertEquals(25 * 60_000L, snapshot.hourlyUsageMs[1])
+        assertEquals(
+            snapshot.perAppUsage.values.sumOf { it.foregroundTimeMs },
+            snapshot.hourlyUsageMs.sum(),
+        )
+    }
 }

@@ -1,6 +1,7 @@
 package com.personal.LessScreen.core.usage
 
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Pure Kotlin representation of a usage event within a time window.
@@ -24,9 +25,14 @@ data class AppUsageStats(
     val lastUsedEpochMs: Long = 0L,
 )
 
+data class TodayUsageSnapshot(
+    val perAppUsage: Map<String, AppUsageStats> = emptyMap(),
+    val hourlyUsageMs: List<Long> = List(24) { 0L },
+)
+
 /**
  * Pure Kotlin reducer that turns raw foreground/background/screen-off events into accurate
- * per-package foreground durations and distinct app-open counts.
+ * per-package foreground durations, distinct app-open counts, and 24-hour distribution buckets.
  */
 object UsageEventsAggregator {
 
@@ -34,11 +40,49 @@ object UsageEventsAggregator {
         events: List<NormalizedUsageEvent>,
         windowStartMs: Long,
         windowEndMs: Long,
-    ): Map<String, AppUsageStats> {
-        if (windowEndMs <= windowStartMs) return emptyMap()
+    ): Map<String, AppUsageStats> = aggregateInternal(
+        events = events,
+        windowStartMs = windowStartMs,
+        windowEndMs = windowEndMs,
+        hourBoundariesMs = null,
+        excludedPackages = emptySet(),
+    ).perAppUsage
+
+    /**
+     * Aggregates per-app usage and 24 local hourly buckets in a single pass.
+     *
+     * Excluded packages (launcher, IME, SystemUI, etc.) remain in the raw event stream during
+     * session boundary detection so returning to Home still closes active sessions and increments
+     * open counts, and are filtered only from the final per-app and hourly totals.
+     */
+    fun aggregateSnapshot(
+        events: List<NormalizedUsageEvent>,
+        hourBoundariesMs: LongArray,
+        windowEndMs: Long,
+        excludedPackages: Set<String> = emptySet(),
+    ): TodayUsageSnapshot {
+        if (hourBoundariesMs.size < 25) return TodayUsageSnapshot()
+        return aggregateInternal(
+            events = events,
+            windowStartMs = hourBoundariesMs[0],
+            windowEndMs = windowEndMs,
+            hourBoundariesMs = hourBoundariesMs,
+            excludedPackages = excludedPackages,
+        )
+    }
+
+    private fun aggregateInternal(
+        events: List<NormalizedUsageEvent>,
+        windowStartMs: Long,
+        windowEndMs: Long,
+        hourBoundariesMs: LongArray?,
+        excludedPackages: Set<String>,
+    ): TodayUsageSnapshot {
+        if (windowEndMs <= windowStartMs) return TodayUsageSnapshot()
 
         val sorted = events.sortedBy { it.timestampMs }
         val totals = LinkedHashMap<String, MutableUsage>()
+        val hourlyMs = LongArray(24)
 
         var activePackage: String? = null
         var activeStartMs: Long? = null
@@ -46,6 +90,19 @@ object UsageEventsAggregator {
 
         fun ensureEntry(pkg: String): MutableUsage =
             totals.getOrPut(pkg) { MutableUsage() }
+
+        fun addHourlyOverlap(pkg: String, segStartMs: Long, segEndMs: Long) {
+            if (hourBoundariesMs == null || pkg in excludedPackages) return
+            if (segEndMs <= segStartMs) return
+            for (h in 0 until 24) {
+                val bStart = hourBoundariesMs[h]
+                val bEnd = hourBoundariesMs[h + 1]
+                val overlap = (min(segEndMs, bEnd) - max(segStartMs, bStart)).coerceAtLeast(0L)
+                if (overlap > 0L) {
+                    hourlyMs[h] += overlap
+                }
+            }
+        }
 
         fun closeActiveSession(atMs: Long) {
             val pkg = activePackage ?: return
@@ -55,6 +112,7 @@ object UsageEventsAggregator {
             val entry = ensureEntry(pkg)
             entry.foregroundTimeMs += delta
             entry.lastUsedEpochMs = max(entry.lastUsedEpochMs, clampedEnd)
+            addHourlyOverlap(pkg, start, clampedEnd)
             activePackage = null
             activeStartMs = null
         }
@@ -92,6 +150,7 @@ object UsageEventsAggregator {
                             entry.foregroundTimeMs += delta
                             entry.openCount = max(1, entry.openCount)
                             entry.lastUsedEpochMs = max(entry.lastUsedEpochMs, ts)
+                            addHourlyOverlap(pkg, windowStartMs, ts)
                         }
                     }
                 }
@@ -107,14 +166,21 @@ object UsageEventsAggregator {
             closeActiveSession(windowEndMs)
         }
 
-        return totals.mapValues { (pkg, mutable) ->
-            AppUsageStats(
+        val perApp = LinkedHashMap<String, AppUsageStats>(totals.size)
+        for ((pkg, mutable) in totals) {
+            if (pkg in excludedPackages) continue
+            perApp[pkg] = AppUsageStats(
                 packageName = pkg,
                 foregroundTimeMs = mutable.foregroundTimeMs,
                 openCount = mutable.openCount,
                 lastUsedEpochMs = mutable.lastUsedEpochMs,
             )
         }
+
+        return TodayUsageSnapshot(
+            perAppUsage = perApp,
+            hourlyUsageMs = hourlyMs.toList(),
+        )
     }
 
     private class MutableUsage(

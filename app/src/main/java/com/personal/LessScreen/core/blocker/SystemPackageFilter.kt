@@ -42,6 +42,18 @@ class SystemPackageFilter(context: Context) {
         packageName in resolveEnabledImePackages()
 
     /**
+     * Captures a single-query snapshot of system/launcher/IME/dialer/Settings packages
+     * that should be excluded from aggregated screen-time and statistics totals.
+     */
+    fun snapshotExcludedUsagePackages(): Set<String> = buildSet {
+        addAll(staticProtected)
+        add(ProtectedPackages.ANDROID_SETTINGS)
+        resolveDefaultHomePackage()?.let { add(it) }
+        resolveDefaultDialerPackage()?.let { add(it) }
+        addAll(resolveEnabledImePackages())
+    }
+
+    /**
      * Returns true for transient overlays (soft keyboards, volume HUDs, heads-up overlays)
      * that should not interrupt an active restricted-app session.
      * Home, LessScreen itself, Dialer, Keyguard, and Recents are NOT transient overlays.
