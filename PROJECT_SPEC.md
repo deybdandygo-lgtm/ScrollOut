@@ -3,7 +3,7 @@
 ## 1. Project Overview
 **ScrollOut** is a personal, offline-first Android application inspired by BePresent to track daily app screen time, enforce app limits and strict focus sessions ("Beast Mode"), and reward low screen time with XP and daily streaks. No cloud backend, authentication, or billing libraries are required.
 
-> **In-Place Upgrade Invariant:** Although the user-facing brand name is **ScrollOut**, `applicationId`, Gradle `namespace`, Kotlin package `com.personal.LessScreen`, Room database (`LessScreenDatabase`, `version = 2`), and DataStore filename (`less_screen_prefs`) remain unchanged so updates install cleanly over existing builds without losing user data or Accessibility permissions.
+> **Public Application ID & Internal Package Invariant:** The public release `applicationId` is `io.github.deybdandygo_lgtm.scrollout` (superseding the legacy personal `com.personal.LessScreen` ID). Gradle `namespace`, Kotlin packages (`com.personal.LessScreen`), Room database (`LessScreenDatabase`, `less_screen.db`, `version = 2`), and DataStore filename (`less_screen_prefs`) remain unchanged to preserve internal stability without a multi-file package refactor. All runtime package checks use `context.packageName` dynamically.
 
 ## 2. Tech Stack & Architecture
 - **Language:** Kotlin (100%)
@@ -49,3 +49,8 @@ com.personal.LessScreen/
     ├── apps/           # Installed apps picker & limit configurator
     └── theme/          # Material 3 Compose theme (Color, Shape, Type, Theme)
 ```
+
+## 5. Release Signing & Distribution
+- **R8 & Resource Shrinking:** `release` builds enable `isMinifyEnabled = true` and `isShrinkResources = true` with `proguard-android-optimize.txt` and `app/proguard-rules.pro` (keeping Room DB/entities/DAOs, WorkManager workers, and manifest entry points).
+- **Signing Resolution:** `app/build.gradle.kts` reads `SIGNING_KEYSTORE_PATH`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, and `SIGNING_KEY_PASSWORD` from environment variables first, falling back to an untracked root `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). When neither is present, `release` builds remain unsigned without failing Gradle sync or unit tests.
+- **APK Naming & CI/CD:** `androidComponents` names the release output `ScrollOut-v<versionName>.apk` (or `-unsigned.apk` when unsigned). `.github/workflows/release.yml` runs `:app:testDebugUnitTest`, `:app:assembleRelease`, verifies the signed APK and tag-to-version match, generates `SHA256SUMS.txt`, and publishes GitHub Releases on `v*.*.*` tags (or manual `workflow_dispatch` with `release_tag`).

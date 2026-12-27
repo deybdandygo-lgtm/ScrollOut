@@ -13,3 +13,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Release signing & APK artifacts
+*.jks
+*.keystore
+keystore.properties
+*.apk
