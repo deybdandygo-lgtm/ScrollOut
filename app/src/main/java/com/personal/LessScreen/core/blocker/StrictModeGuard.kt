@@ -14,6 +14,9 @@ data class BeastModeUiState(
 /**
  * Single source of truth for Beast Mode active/locked state across
  * [AppBlockerService], BlockerRepository, and Compose UI.
+ *
+ * Locks `com.android.settings` and in-app limit editing until `endEpochMs` expires
+ * or the user explicitly confirms early cancellation via `PreferencesManager.cancelBeastMode()`.
  */
 class StrictModeGuard(
     private val strictModeStateProvider: StrictModeStateProvider,

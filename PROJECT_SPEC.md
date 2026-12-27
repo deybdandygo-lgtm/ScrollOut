@@ -21,7 +21,7 @@ A personal, offline-first Android application inspired by BePresent to track dai
 2. **Battery Efficiency:** `AccessibilityService` must ONLY subscribe to `typeWindowStateChanged` with `canRetrieveWindowContent="false"`. Never poll in an infinite `while(true)` loop.
 3. **Permission Safety:** Never crash if `PACKAGE_USAGE_STATS` or Accessibility permissions are revoked by the OS; gracefully expose permission states via `StateFlow` to the UI.
 4. **Extensibility:** Keep gamification (`GamificationManager`), blocking rules (`BlockerRepository`), and future custom hooks (e.g., webhooks, snooze timers, schedules) in isolated packages so new features can be added without modifying `AndroidManifest.xml` service declarations.
-5. **Beast Mode Enforcement:** While Beast Mode is active, the app MUST block `com.android.settings` and lock in-app limit-editing screens until the focus timer expires.
+5. **Beast Mode Enforcement:** While Beast Mode is active, the app MUST block `com.android.settings` and lock in-app limit-editing screens until the focus timer expires or the user explicitly confirms early cancellation (canceling early unlocks immediately without awarding Beast Mode completion XP).
 
 ## 4. Target Package Structure
 com.personal.LessScreen/

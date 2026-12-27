@@ -12,7 +12,9 @@ import com.personal.LessScreen.data.local.LessScreenDatabase
 import com.personal.LessScreen.data.preferences.PreferencesManager
 import com.personal.LessScreen.data.repository.BlockerRepository
 import com.personal.LessScreen.data.repository.InstalledAppsRepository
+import com.personal.LessScreen.data.repository.StatsRepository
 import com.personal.LessScreen.domain.extensions.BlockerEventHook
+import com.personal.LessScreen.domain.gamification.GamificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +33,8 @@ interface AppContainer {
     val strictModeGuard: StrictModeGuard
     val blockerRepository: BlockerRepository
     val installedAppsRepository: InstalledAppsRepository
+    val gamificationManager: GamificationManager
+    val statsRepository: StatsRepository
     val blockingRuleProvider: BlockingRuleProvider
     val strictModeStateProvider: StrictModeStateProvider
     val blockerHooks: List<BlockerEventHook>
@@ -75,6 +79,18 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val installedAppsRepository: InstalledAppsRepository by lazy {
         InstalledAppsRepository(appContext)
+    }
+
+    override val gamificationManager: GamificationManager by lazy {
+        GamificationManager()
+    }
+
+    override val statsRepository: StatsRepository by lazy {
+        StatsRepository(
+            database = database,
+            preferencesManager = preferencesManager,
+            gamificationManager = gamificationManager,
+        )
     }
 
     override val blockingRuleProvider: BlockingRuleProvider

@@ -81,4 +81,35 @@ class StrictModeGuardTest {
 
         job.cancel()
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `canceling active beast mode unlocks immediately and transitions ui state`() = runTest {
+        val now = 1_000L
+        val provider = FakeStrictModeProvider(initialEndMs = 60_000L)
+        val guard = StrictModeGuard(provider) { now }
+
+        assertTrue(guard.isLimitEditingLocked())
+
+        val emissions = mutableListOf<BeastModeUiState>()
+        val job = launch {
+            guard.observeUiState(tickIntervalMs = 1_000L)
+                .take(2)
+                .toList(emissions)
+        }
+
+        advanceTimeBy(1L)
+        assertTrue(emissions[0].isActive)
+
+        // Simulate early cancellation resetting endEpochMs to 0L
+        provider.setEndMs(0L)
+        advanceTimeBy(1L)
+
+        assertFalse(guard.isLimitEditingLocked())
+        assertEquals(0L, guard.remainingMillis())
+        assertEquals(2, emissions.size)
+        assertFalse(emissions[1].isActive)
+
+        job.cancel()
+    }
 }

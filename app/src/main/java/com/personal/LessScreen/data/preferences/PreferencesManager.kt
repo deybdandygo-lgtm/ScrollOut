@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.personal.LessScreen.core.blocker.BeastModeSessionSnapshot
+import com.personal.LessScreen.core.blocker.BeastModeSessionTracker
 import com.personal.LessScreen.core.blocker.StrictModeStateProvider
 import java.io.IOException
 import java.time.LocalDate
@@ -58,37 +60,67 @@ class PreferencesManager(
     val lastRolloverDateIso: Flow<String?> = safeData
         .map { prefs -> prefs[KEY_LAST_ROLLOVER_DATE_ISO] }
 
-    val beastModeSessionsToday: Flow<Pair<String, Int>> = safeData
-        .map { prefs ->
-            val date = prefs[KEY_BEAST_MODE_SESSIONS_DATE_ISO].orEmpty()
-            val count = prefs[KEY_BEAST_MODE_SESSIONS_TODAY] ?: 0
-            date to count
-        }
-
     suspend fun startBeastMode(
         durationMinutes: Int,
         nowEpochMs: Long = System.currentTimeMillis(),
         todayIso: String = LocalDate.now().toString(),
     ): Long {
-        val clampedMinutes = durationMinutes.coerceIn(1, MAX_BEAST_MODE_MINUTES)
-        val candidateEnd = nowEpochMs + clampedMinutes * 60_000L
-        var resultingEnd = candidateEnd
-
+        var resultingEnd = 0L
         dataStore.edit { prefs ->
-            val currentEnd = prefs[KEY_BEAST_MODE_END_EPOCH_MS] ?: 0L
-            resultingEnd = maxOf(currentEnd, candidateEnd)
-            prefs[KEY_BEAST_MODE_END_EPOCH_MS] = resultingEnd
-
-            val storedDate = prefs[KEY_BEAST_MODE_SESSIONS_DATE_ISO].orEmpty()
-            val currentCount = prefs[KEY_BEAST_MODE_SESSIONS_TODAY] ?: 0
-            prefs[KEY_BEAST_MODE_SESSIONS_DATE_ISO] = todayIso
-            prefs[KEY_BEAST_MODE_SESSIONS_TODAY] = if (storedDate == todayIso) {
-                currentCount + 1
-            } else {
-                1
-            }
+            val current = readSnapshot(prefs)
+            val updated = BeastModeSessionTracker.onStart(
+                snapshot = current,
+                durationMinutes = durationMinutes,
+                nowEpochMs = nowEpochMs,
+                todayIso = todayIso,
+                maxMinutes = MAX_BEAST_MODE_MINUTES,
+            )
+            writeSnapshot(prefs, updated)
+            resultingEnd = updated.activeEndEpochMs
         }
         return resultingEnd
+    }
+
+    /**
+     * Immediately unlocks Beast Mode without awarding a completed session bonus.
+     */
+    suspend fun cancelBeastMode() {
+        dataStore.edit { prefs ->
+            val updated = BeastModeSessionTracker.onCancel(readSnapshot(prefs))
+            writeSnapshot(prefs, updated)
+        }
+    }
+
+    suspend fun finalizeCompletedBeastModeIfNeeded(
+        nowEpochMs: Long = System.currentTimeMillis(),
+    ) {
+        dataStore.edit { prefs ->
+            val updated = BeastModeSessionTracker.finalizeIfExpired(
+                snapshot = readSnapshot(prefs),
+                nowEpochMs = nowEpochMs,
+            )
+            writeSnapshot(prefs, updated)
+        }
+    }
+
+    suspend fun getCompletedBeastModeSessionsForDate(
+        dateIso: String,
+        nowEpochMs: Long = System.currentTimeMillis(),
+    ): Int {
+        var count = 0
+        dataStore.edit { prefs ->
+            val finalized = BeastModeSessionTracker.finalizeIfExpired(
+                snapshot = readSnapshot(prefs),
+                nowEpochMs = nowEpochMs,
+            )
+            writeSnapshot(prefs, finalized)
+            count = if (finalized.completedSessionsDateIso == dateIso) {
+                finalized.completedSessionsCount
+            } else {
+                0
+            }
+        }
+        return count
     }
 
     suspend fun setDailyGoalMinutes(minutes: Int) {
@@ -110,6 +142,24 @@ class PreferencesManager(
         }
     }
 
+    private fun readSnapshot(prefs: Preferences): BeastModeSessionSnapshot =
+        BeastModeSessionSnapshot(
+            activeEndEpochMs = prefs[KEY_BEAST_MODE_END_EPOCH_MS] ?: 0L,
+            pendingSessionDateIso = prefs[KEY_BEAST_MODE_PENDING_DATE_ISO].orEmpty(),
+            completedSessionsDateIso = prefs[KEY_BEAST_MODE_SESSIONS_DATE_ISO].orEmpty(),
+            completedSessionsCount = prefs[KEY_BEAST_MODE_SESSIONS_TODAY] ?: 0,
+        )
+
+    private fun writeSnapshot(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        snapshot: BeastModeSessionSnapshot,
+    ) {
+        prefs[KEY_BEAST_MODE_END_EPOCH_MS] = snapshot.activeEndEpochMs
+        prefs[KEY_BEAST_MODE_PENDING_DATE_ISO] = snapshot.pendingSessionDateIso
+        prefs[KEY_BEAST_MODE_SESSIONS_DATE_ISO] = snapshot.completedSessionsDateIso
+        prefs[KEY_BEAST_MODE_SESSIONS_TODAY] = snapshot.completedSessionsCount
+    }
+
     companion object {
         const val DEFAULT_DAILY_GOAL_MINUTES = 120
         const val MIN_DAILY_GOAL_MINUTES = 15
@@ -118,6 +168,7 @@ class PreferencesManager(
 
         private val KEY_DAILY_GOAL_MINUTES = intPreferencesKey("daily_goal_minutes")
         private val KEY_BEAST_MODE_END_EPOCH_MS = longPreferencesKey("beast_mode_end_epoch_ms")
+        private val KEY_BEAST_MODE_PENDING_DATE_ISO = stringPreferencesKey("beast_mode_pending_date_iso")
         private val KEY_BEAST_MODE_SESSIONS_TODAY = intPreferencesKey("beast_mode_sessions_today")
         private val KEY_BEAST_MODE_SESSIONS_DATE_ISO = stringPreferencesKey("beast_mode_sessions_date_iso")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")

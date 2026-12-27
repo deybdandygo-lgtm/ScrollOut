@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +41,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +74,7 @@ fun AppsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var editingApp by remember { mutableStateOf<AppListItemUi?>(null) }
     var showBeastModeDialog by remember { mutableStateOf(false) }
+    var showCancelBeastModeDialog by remember { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshUsage()
@@ -115,6 +119,7 @@ fun AppsScreen(
             if (uiState.beastModeState.isActive) {
                 BeastModeLockBanner(
                     state = uiState.beastModeState,
+                    onCancelClick = { showCancelBeastModeDialog = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -211,11 +216,19 @@ fun AppsScreen(
             onConfirmStart = { mins -> viewModel.startBeastMode(mins) },
         )
     }
+
+    if (showCancelBeastModeDialog) {
+        CancelBeastModeDialog(
+            onDismiss = { showCancelBeastModeDialog = false },
+            onConfirmCancel = { viewModel.cancelBeastMode() },
+        )
+    }
 }
 
 @Composable
 private fun BeastModeLockBanner(
     state: BeastModeUiState,
+    onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val countdown = formatCountdown(state.remainingMs)
@@ -256,10 +269,18 @@ private fun BeastModeLockBanner(
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
             }
+            TextButton(onClick = onCancelClick) {
+                Text(
+                    text = "Cancel",
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppLimitRow(
     item: AppListItemUi,
@@ -311,12 +332,18 @@ private fun AppLimitRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (item.isRestricted) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     item.dailyLimitMinutes?.let { mins ->
-                        AssistChip(onClick = onRowClick, label = { Text("${mins}m") })
+                        AssistChip(
+                            onClick = onRowClick,
+                            label = { Text("${item.usedMinutesToday} / ${mins}m") },
+                        )
                     }
                     item.maxDailyOpens?.let { opens ->
-                        AssistChip(onClick = onRowClick, label = { Text("$opens opens") })
+                        AssistChip(
+                            onClick = onRowClick,
+                            label = { Text("${item.opensToday} / $opens opens") },
+                        )
                     }
                     if (item.blockInBeastMode) {
                         AssistChip(onClick = onRowClick, label = { Text("Beast") })

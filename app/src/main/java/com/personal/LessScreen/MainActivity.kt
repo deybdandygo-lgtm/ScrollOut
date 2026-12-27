@@ -16,8 +16,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.personal.LessScreen.di.AppContainer
-import com.personal.LessScreen.ui.apps.AppsScreen
-import com.personal.LessScreen.ui.apps.AppsViewModel
+import com.personal.LessScreen.ui.navigation.LessScreenNavHost
 import com.personal.LessScreen.ui.onboarding.OnboardingScreen
 import com.personal.LessScreen.ui.onboarding.OnboardingViewModel
 import com.personal.LessScreen.ui.theme.LessScreenTheme
@@ -31,14 +30,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LessScreenTheme {
-                LessScreenPhase2Root(container = container)
+                LessScreenRoot(container = container)
             }
         }
     }
 }
 
 @Composable
-private fun LessScreenPhase2Root(container: AppContainer) {
+private fun LessScreenRoot(container: AppContainer) {
     val permissionState by container.permissionHelper.state.collectAsStateWithLifecycle()
     val onboardingCompleted by container.preferencesManager.onboardingCompleted.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -63,16 +62,13 @@ private fun LessScreenPhase2Root(container: AppContainer) {
             )
         }
     } else {
-        val appsVm: AppsViewModel = viewModel(
-            factory = AppsViewModel.factory(
-                installedAppsRepository = container.installedAppsRepository,
-                blockerRepository = container.blockerRepository,
-                usageTracker = container.usageTracker,
-                preferencesManager = container.preferencesManager,
-                strictModeGuard = container.strictModeGuard,
-                blockerHooks = container.blockerHooks,
-            )
+        LessScreenNavHost(
+            container = container,
+            onRequestOnboarding = {
+                scope.launch {
+                    container.preferencesManager.setOnboardingCompleted(false)
+                }
+            },
         )
-        AppsScreen(viewModel = appsVm)
     }
 }

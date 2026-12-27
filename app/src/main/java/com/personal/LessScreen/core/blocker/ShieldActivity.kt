@@ -9,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.personal.LessScreen.LessScreenApp
 import com.personal.LessScreen.MainActivity
 import com.personal.LessScreen.ui.theme.LessScreenTheme
 import java.time.Instant
@@ -45,6 +49,8 @@ data class ShieldDisplayState(
     val title: String = "Stay Present",
     val reasonText: String = "This app is currently paused to protect your focus.",
     val streakDays: Int = -1,
+    val level: Int = 0,
+    val levelTitle: String = "",
 )
 
 class ShieldActivity : ComponentActivity() {
@@ -58,6 +64,22 @@ class ShieldActivity : ComponentActivity() {
 
         setContent {
             LessScreenTheme {
+                LaunchedEffect(Unit) {
+                    val summary = runCatching {
+                        (applicationContext as LessScreenApp).container.statsRepository.getCurrentStreakAndLevel()
+                    }.getOrNull()
+                    if (summary != null) {
+                        displayState = displayState.copy(
+                            streakDays = if (displayState.streakDays >= 0) {
+                                displayState.streakDays
+                            } else {
+                                summary.currentStreak
+                            },
+                            level = summary.levelProgress.level,
+                            levelTitle = summary.levelProgress.title,
+                        )
+                    }
+                }
                 BackHandler(enabled = true) {
                     navigateHome()
                 }
@@ -189,6 +211,7 @@ class ShieldActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShieldScreen(
     state: ShieldDisplayState,
@@ -226,12 +249,27 @@ private fun ShieldScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            if (state.streakDays >= 0) {
+            if (state.streakDays >= 0 || state.level > 0) {
                 Spacer(modifier = Modifier.height(20.dp))
-                AssistChip(
-                    onClick = {},
-                    label = { Text("${state.streakDays}-day streak") },
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                ) {
+                    if (state.streakDays >= 0) {
+                        AssistChip(
+                            onClick = {},
+                            label = { Text("${state.streakDays}-day streak") },
+                        )
+                    }
+                    if (state.level > 0) {
+                        AssistChip(
+                            onClick = {},
+                            label = {
+                                val suffix = if (state.levelTitle.isNotBlank()) " • ${state.levelTitle}" else ""
+                                Text("Lv. ${state.level}$suffix")
+                            },
+                        )
+                    }
+                }
             }
             Spacer(modifier = Modifier.height(36.dp))
             Button(

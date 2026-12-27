@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Lock
@@ -18,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +58,8 @@ fun AppLimitBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var isEnabled by remember(item.packageName) { mutableStateOf(item.isRestricted) }
+    // Default to enabled when configuring a new app so time & open-count controls are immediately interactive.
+    var isEnabled by remember(item.packageName) { mutableStateOf(true) }
     var hasTimeLimit by remember(item.packageName) {
         mutableStateOf(item.dailyLimitMinutes != null || !item.isRestricted)
     }
@@ -79,6 +83,7 @@ fun AppLimitBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -137,12 +142,14 @@ fun AppLimitBottomSheet(
                 )
             }
 
+            HorizontalDivider()
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Daily Time Limit", style = MaterialTheme.typography.bodyLarge)
                     Text(
                         text = if (hasTimeLimit) formatMinutes(limitMinutes) else "No daily time cap",
@@ -180,12 +187,14 @@ fun AppLimitBottomSheet(
                 )
             }
 
+            HorizontalDivider()
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Daily Open-Count Cap", style = MaterialTheme.typography.bodyLarge)
                     Text(
                         text = if (hasOpenLimit) "Max $maxOpens opens/day" else "Unlimited opens",
@@ -229,6 +238,8 @@ fun AppLimitBottomSheet(
                     }
                 }
             }
+
+            HorizontalDivider()
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

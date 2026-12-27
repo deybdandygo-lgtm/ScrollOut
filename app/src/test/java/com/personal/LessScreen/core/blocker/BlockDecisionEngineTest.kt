@@ -198,4 +198,47 @@ class BlockDecisionEngineTest {
             decision,
         )
     }
+
+    @Test
+    fun `open count cap boundary allows under or at cap and blocks above cap with time limit present`() {
+        val rule = AppBlockRule(
+            packageName = "com.social.app",
+            isEnabled = true,
+            dailyLimitMinutes = 30,
+            maxDailyOpens = 3,
+        )
+
+        val underCap = BlockDecisionEngine.evaluate(
+            packageName = "com.social.app",
+            rule = rule,
+            todayUsage = AppUsageStats("com.social.app", foregroundTimeMs = 5 * 60_000L, openCount = 2),
+            beastModeEndEpochMs = 0L,
+            nowEpochMs = 1_000L,
+            isProtectedSystemPackage = false,
+        )
+        assertEquals(BlockDecision.AllowWithRemainingBudget(25 * 60_000L), underCap)
+
+        val atCap = BlockDecisionEngine.evaluate(
+            packageName = "com.social.app",
+            rule = rule,
+            todayUsage = AppUsageStats("com.social.app", foregroundTimeMs = 5 * 60_000L, openCount = 3),
+            beastModeEndEpochMs = 0L,
+            nowEpochMs = 1_000L,
+            isProtectedSystemPackage = false,
+        )
+        assertEquals(BlockDecision.AllowWithRemainingBudget(25 * 60_000L), atCap)
+
+        val overCap = BlockDecisionEngine.evaluate(
+            packageName = "com.social.app",
+            rule = rule,
+            todayUsage = AppUsageStats("com.social.app", foregroundTimeMs = 5 * 60_000L, openCount = 4),
+            beastModeEndEpochMs = 0L,
+            nowEpochMs = 1_000L,
+            isProtectedSystemPackage = false,
+        )
+        assertEquals(
+            BlockDecision.Block(BlockReason.OpenCountLimitReached(opensUsed = 4, maxOpens = 3)),
+            overCap,
+        )
+    }
 }

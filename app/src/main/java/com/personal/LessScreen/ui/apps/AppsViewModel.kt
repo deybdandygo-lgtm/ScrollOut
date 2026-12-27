@@ -219,6 +219,12 @@ class AppsViewModel(
         }
     }
 
+    fun cancelBeastMode() {
+        viewModelScope.launch {
+            preferencesManager.cancelBeastMode()
+        }
+    }
+
     fun clearLockedMessage() {
         lockedMessage.value = null
     }
